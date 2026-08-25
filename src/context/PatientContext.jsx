@@ -13,6 +13,17 @@ export const usePatients = () => {
     return context;
 };
 
+// Derives the Karnofsky category (cat1/cat2/cat3) from a saved numeric score.
+// Needed because karnofskyCategory is a UI-only field (no DB column) that
+// drives which score options are shown - it must be reconstructed on load.
+const getKarnofskyCategory = (value) => {
+    const v = Number(value);
+    if (Number.isNaN(v)) return undefined;
+    if (v >= 80) return 'cat1';
+    if (v >= 50) return 'cat2';
+    return 'cat3'; // covers 0-40
+};
+
 export const PatientProvider = ({ children }) => {
     const { currentUser } = useAuth();
     const [patients, setPatients] = useState([]);
@@ -57,6 +68,8 @@ export const PatientProvider = ({ children }) => {
                 const jsonColumns = [
                     'monitoringDays',
                     'performanceStatusScale',
+                    'typeOfTreatment',
+                    'dietType',
                     'dieteticAssessmentType',
                     'nutritionPlanned',
                     'enteralNutritionType',
@@ -111,7 +124,9 @@ export const PatientProvider = ({ children }) => {
             status: status
         };
 
-        // Remove UI-only helper field
+        // Remove UI-only helper field - karnofskyCategory has no DB column.
+        // It only drives which options show in the Karnofsky picker; the
+        // actual score is stored in karnofskyScaleValue.
         delete flattenedData.karnofskyCategory;
 
         const isUpdate =
@@ -197,45 +212,44 @@ export const PatientProvider = ({ children }) => {
     };
 
     const editPatient = (patient) => {
-        const sectionedData = {
-            id: patient.id,
-            status: patient.status || 'completed',
+    const karnofskyCategory =
+        patient.karnofskyScaleValue !== undefined &&
+        patient.karnofskyScaleValue !== null &&
+        patient.karnofskyScaleValue !== ''
+            ? getKarnofskyCategory(patient.karnofskyScaleValue)
+            : undefined;
 
-            data: {
-                ...patient
-            },
+    // karnofskyScaleValue is stored as TEXT in MySQL, so it comes back as a
+    // string (e.g. "70"). The option values in healthDetailsQuestions.js are
+    // numbers, so we coerce here or the radio-group won't match the saved value.
+    const karnofskyScaleValue =
+        patient.karnofskyScaleValue !== undefined &&
+        patient.karnofskyScaleValue !== null &&
+        patient.karnofskyScaleValue !== ''
+            ? Number(patient.karnofskyScaleValue)
+            : patient.karnofskyScaleValue;
 
-            personalDetails: {
-                ...patient
-            },
-
-            healthDetails: {
-                ...patient
-            },
-
-            backgroundDetails: {
-                ...patient
-            },
-
-            nutritionIntervention: {
-                ...patient
-            },
-
-            anthropometric: {
-                ...patient
-            },
-
-            miscellaneous: {
-                ...patient
-            },
-
-            nutritionMonitoring: {
-                ...patient
-            }
-        };
-
-        setCurrentPatientForm(sectionedData);
+    const patientWithCategory = {
+        ...patient,
+        karnofskyCategory,
+        karnofskyScaleValue
     };
+
+    const sectionedData = {
+        id: patient.id,
+        status: patient.status || 'completed',
+        data: { ...patientWithCategory },
+        personalDetails: { ...patientWithCategory },
+        healthDetails: { ...patientWithCategory },
+        backgroundDetails: { ...patientWithCategory },
+        nutritionIntervention: { ...patientWithCategory },
+        anthropometric: { ...patientWithCategory },
+        miscellaneous: { ...patientWithCategory },
+        nutritionMonitoring: { ...patientWithCategory }
+    };
+
+    setCurrentPatientForm(sectionedData);
+};
 
     return (
         <PatientContext.Provider
