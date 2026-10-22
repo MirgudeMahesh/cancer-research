@@ -9,7 +9,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { PatientProvider } from './context/PatientContext';
 import GlobalHeader from './components/GlobalHeader';
 import ForgotPassword from './pages/ForgotPassword';
-import ForgotPassword from './pages/ResetPassword';
+import ResetPassword from './pages/ResetPassword';
 
 function PrivateRoute({ children }) {
     const { isAuthenticated, isLoading } = useAuth();
