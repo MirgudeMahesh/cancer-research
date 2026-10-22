@@ -8,6 +8,8 @@ import AdminDashboard from './pages/AdminDashboard';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PatientProvider } from './context/PatientContext';
 import GlobalHeader from './components/GlobalHeader';
+import ForgotPassword from './pages/ForgotPassword';
+import ForgotPassword from './pages/ResetPassword';
 
 function PrivateRoute({ children }) {
     const { isAuthenticated, isLoading } = useAuth();
@@ -37,6 +39,9 @@ function App() {
                         <Route path="/login" element={<Login />} />
                         <Route path="/registration-form" element={<RegistrationForm />} />
                         <Route path="/admin-dashboard" element={<AdminDashboard />} />
+                        <Route path="/forgot-password" element={<ForgotPassword />} />
+                        <Route path="/reset-password" element={<ResetPassword />} />
+
                         <Route
                             path="/dashboard"
                             element={

@@ -162,7 +162,17 @@ function Login() {
                             </button>
                         </div>
                     </div>
-
+{!isAdmin && (
+    <div style={{ textAlign: 'right', marginBottom: '1rem' }}>
+        <button
+            type="button"
+            onClick={() => navigate('/forgot-password')}
+            style={{ background: 'none', border: 'none', color: 'var(--primary-color)', cursor: 'pointer', fontWeight: '600', fontSize: '0.9rem', padding: 0 }}
+        >
+            Reset password
+        </button>
+    </div>
+)}
                     {error && (
                         <div className="form-error" style={{ marginBottom: '1rem', padding: '0.75rem', background: 'rgba(239, 68, 68, 0.1)', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger-color)' }}>
                             {error}
