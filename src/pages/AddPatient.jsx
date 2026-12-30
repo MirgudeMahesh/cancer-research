@@ -50,22 +50,29 @@ const calculateAge = (dob) => {
     return {
         years: years >= 0 ? years : 0,
         months: months >= 0 ? months : 0,
-        days: days >= 0 ? days : 0
+        days: 1
     };
 };
 
 // calculate dob from age
 const calculateDobFromAge = (age) => {
-    if (!age || (!age.years && !age.months && !age.days)) return '';
+    if (!age || (!age.years && !age.months)) return '';
 
     const today = new Date();
     const dob = new Date(today);
 
     dob.setFullYear(today.getFullYear() - (parseInt(age.years) || 0));
     dob.setMonth(today.getMonth() - (parseInt(age.months) || 0));
-    dob.setDate(today.getDate() - (parseInt(age.days) || 0));
-
     return dob.toISOString().split('T')[0]; // Returns YYYY-MM-DD
+};
+
+const normalizeAgeData = (data) => {
+    if (!data?.chronologicalAge || typeof data.chronologicalAge !== 'object') return data;
+
+    return {
+        ...data,
+        chronologicalAge: { ...data.chronologicalAge, days: 1 }
+    };
 };
 
 
@@ -79,6 +86,8 @@ const localTodayStr = () => {
     return `${yyyy}-${mm}-${dd}`;
 };
 
+const localCurrentMonthStr = () => localTodayStr().slice(0, 7);
+
 // Parses a YYYY-MM-DD string as a LOCAL date (not UTC) to avoid timezone issues
 const parseLocalDate = (dateStr) => {
     const [y, m, day] = dateStr.split('-').map(Number);
@@ -91,7 +100,7 @@ function AddPatient() {
     const { currentPatientForm, saveFormProgress, addPatient, resetForm } = usePatients();
 
     const [currentStep, setCurrentStep] = useState(1);
-    const [formData, setFormData] = useState(currentPatientForm.data || {});
+    const [formData, setFormData] = useState(normalizeAgeData(currentPatientForm.data || {}));
     const [showReview, setShowReview] = useState(false);
     const [saveMessage, setSaveMessage] = useState('');
     const [touchedFields, setTouchedFields] = useState({});
@@ -104,12 +113,18 @@ function AddPatient() {
 
     // Sync local formData with context state when context updates (resuming or global sync)
     useEffect(() => {
-        setFormData(currentPatientForm.data || {});
+        setFormData(normalizeAgeData(currentPatientForm.data || {}));
     }, [currentPatientForm.data]);
 
     const currentStepData = STEPS.find(s => s.id === currentStep);
 
     const handleInputChange = (questionId, value) => {
+        // Date of birth is selected by month and year; store the first day
+        // of that month so the backend still receives a YYYY-MM-DD date.
+        if (questionId === 'dateOfBirth' && value) {
+            value = `${value}-01`;
+        }
+
         // Prevent future dates
         const question = [...personalDetailsQuestions, ...healthDetailsQuestions, ...backgroundDetailsQuestions, ...nutritionInterventionQuestions, ...biochemicalEvaluationQuestions, ...nutritionMonitoringQuestions].find(q => q.id === questionId);
 
@@ -138,6 +153,8 @@ function AddPatient() {
 
         // Auto-calculate Date of Birth from Chronological Age
         if (questionId === 'chronologicalAge' && value) {
+            value = { ...value, days: 1 };
+            updatedData.chronologicalAge = value;
             const dob = calculateDobFromAge(value);
             if (dob) {
                 updatedData.dateOfBirth = dob;
@@ -225,7 +242,7 @@ function AddPatient() {
                 if (!q.required) return false;
                 const val = data[q.id];
                 if (q.type === 'age') {
-                    return !(val && (val.years || val.months || val.days));
+                    return !(val && (val.years || val.months));
                 }
                 if (q.type === 'checkbox-group') {
                     return !(Array.isArray(val) && val.length > 0);
@@ -264,6 +281,12 @@ function AddPatient() {
             if (data.dateOfBirth && data.initialCancerDiagnosis) {
                 if (new Date(data.initialCancerDiagnosis) <= new Date(data.dateOfBirth)) {
                     alert('Initial Cancer Diagnosis must be after Date of Birth.');
+                    return;
+                }
+            }
+            if (data.initialCancerDiagnosis && data.dateOfAdmission) {
+                if (new Date(data.dateOfAdmission) <= new Date(data.initialCancerDiagnosis)) {
+                    alert('Date of Admission must be after Initial Cancer Diagnosis.');
                     return;
                 }
             }
@@ -337,7 +360,11 @@ function AddPatient() {
     const handleAddPatient = async (finalData = currentPatientForm) => {
         setSubmittingAction('add');
         try {
-            const result = await addPatient(finalData);
+            const normalizedFinalData = {
+                ...finalData,
+                data: normalizeAgeData(finalData.data || {})
+            };
+            const result = await addPatient(normalizedFinalData);
             if (result.success) {
                 alert(finalData.id ? 'Patient updated successfully!' : 'Patient added successfully!');
                 navigate('/dashboard');
@@ -396,13 +423,13 @@ function AddPatient() {
         }
 
         if (question.type === 'age') {
-            const ageValue = value || { years: '', months: '', days: '' };
+            const ageValue = value || { years: '', months: '', days: 1 };
             const handleAgeChange = (field, val) => {
-                handleInputChange(question.id, { ...ageValue, [field]: val });
+                handleInputChange(question.id, { ...ageValue, [field]: val, days: 1 });
             };
 
             return (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                     <div className="form-group">
                         <label className="form-label" style={{ fontSize: '0.75rem' }}>Years</label>
                         <input
@@ -421,17 +448,6 @@ function AddPatient() {
                             className="form-input"
                             value={ageValue.months}
                             onChange={(e) => handleAgeChange('months', e.target.value)}
-                            onWheel={(e) => e.target.blur()}
-                            placeholder="0"
-                        />
-                    </div>
-                    <div className="form-group">
-                        <label className="form-label" style={{ fontSize: '0.75rem' }}>Days</label>
-                        <input
-                            type="number"
-                            className="form-input"
-                            value={ageValue.days}
-                            onChange={(e) => handleAgeChange('days', e.target.value)}
                             onWheel={(e) => e.target.blur()}
                             placeholder="0"
                         />
@@ -714,16 +730,18 @@ function AddPatient() {
         return (
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <input
-                    type={question.type}
+                    type={question.id === 'dateOfBirth' ? 'month' : question.type}
                     id={question.id}
                     className="form-input"
                     placeholder={question.placeholder}
-                    value={value}
+                    value={question.id === 'dateOfBirth' && value ? value.slice(0, 7) : value}
                     onChange={(e) => handleInputChange(question.id, e.target.value)}
                     onWheel={(e) => question.type === 'number' && e.target.blur()}
                     required={question.required}
                     readOnly={question.readOnly}
-                    max={question.type === 'date' ? localTodayStr() : undefined}
+                    max={question.id === 'dateOfBirth'
+                        ? localCurrentMonthStr()
+                        : question.type === 'date' ? localTodayStr() : undefined}
                     style={{ flex: 1, backgroundColor: question.readOnly ? '#f8fafc' : 'white' }}
                 />
                 {question.unit && (
@@ -805,7 +823,7 @@ function AddPatient() {
                                         {Array.isArray(value)
                                             ? value.join(', ')
                                             : typeof value === 'object' && value !== null
-                                                ? `${value.years || 0}y ${value.months || 0}m ${value.days || 0}d`
+                                                ? `${value.years || 0}y ${value.months || 0}m`
                                                 : `${value || 'N/A'}${value ? unit : ''}`}
                                     </span>
                                 </div>
@@ -991,7 +1009,7 @@ function AddPatient() {
 
                                 const isMissing = question.required && (
                                     question.type === 'age'
-                                        ? !(formData[question.id] && (formData[question.id].years || formData[question.id].months || formData[question.id].days))
+                                            ? !(formData[question.id] && (formData[question.id].years || formData[question.id].months))
                                         : question.type === 'checkbox-group'
                                             ? !(Array.isArray(formData[question.id]) && formData[question.id].length > 0)
                                             : !formData[question.id] || (typeof formData[question.id] === 'string' && formData[question.id].trim() === '')
@@ -1037,7 +1055,7 @@ function AddPatient() {
                                         // We need to pass the updated form data because saveFormProgress is async-ish (state update)
                                         const updatedForm = {
                                             ...currentPatientForm,
-                                            data: { ...currentPatientForm.data, ...formData },
+                                            data: normalizeAgeData({ ...currentPatientForm.data, ...formData }),
                                             [currentStepData.section]: formData
                                         };
                                         const result = await addPatient(updatedForm, 'pending');

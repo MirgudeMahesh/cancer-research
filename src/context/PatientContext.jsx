@@ -120,6 +120,9 @@ export const PatientProvider = ({ children }) => {
         // Use the flat data object as the primary source of truth
         const flattenedData = {
             ...patientFormData.data,
+            primaryDiagnosis: '',
+            neoplasmsOfOrgan: '',
+            neoplasmsOfRegion: '',
             doctor_id: currentUser.id,
             status: status
         };

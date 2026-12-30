@@ -1,5 +1,3 @@
-import { neoplasmsOfOrganMap, neoplasmsOfRegionMap } from '../data/diagnosisData';
-
 export const healthDetailsQuestions = [
     {
         id: 'initialCancerDiagnosis',
@@ -70,59 +68,6 @@ export const healthDetailsQuestions = [
         placeholder: 'Please specify...',
         required: true,
         showIf: (formData) => formData.conditionSpecific === 'Other'
-    },
-    {
-        id: 'primaryDiagnosis',
-        label: 'Primary Diagnosis',
-        type: 'select',
-        options: [
-            'C00 - C14  Malignant neoplasms of lip, oral cavity and pharynx',
-            'C15 - C26  Malignant neoplasms of digestive organs',
-            'C30 - C39  Malignant neoplasms of respiratory and intrathoracic organs',
-            'C40 - C41  Malignant neoplasms of bone and articular cartilage',
-            'C43 - C44  Melanoma and other malignant neoplasms of skin',
-            'C45 - C49  Malignant neoplasms of mesothelial and soft tissue',
-            'C50 Malignant neoplasms of breast',
-            'C51 - C58  Malignant neoplasms of female genital organs',
-            'C60 - C63  Malignant neoplasms of male genital organs',
-            'C64 - C68  Malignant neoplasms of urinary tract',
-            'C69 - C72  Malignant neoplasms of eye, brain and other parts of central nervous system',
-            'C73 - C75  Malignant neoplasms of thyroid and other endocrine glands',
-            'C76 - C80  Malignant neoplasms of ill-defined, other secondary and unspecified sites',
-            'C7A Malignant neuroendocrine tumors',
-            'C7B Secondary neuroendocrine tumors',
-            'C81 - C96  Malignant neoplasms of lymphoid, hematopoietic and related tissue',
-            'D00 - D09  In situ neoplasms',
-            'D10 - D36  Benign neoplasms, except benign neuroendocrine tumors',
-            'D37 - D48  Neoplasms of uncertain behavior, polycythemia vera and myelodysplastic syndromes',
-            'D3A Benign neuroendocrine tumors',
-            'D49 Neoplasms of unspecified behavior'
-        ],
-        required: true,
-        showIf: (formData) => formData.conditionSpecific && formData.conditionSpecific !== 'Hematologic Oncology'
-    },
-    {
-        id: 'neoplasmsOfOrgan',
-        label: 'Neoplasms of Organ',
-        type: 'select',
-        options: (formData) => {
-            if (!formData.primaryDiagnosis) return [];
-            const key = Object.keys(neoplasmsOfOrganMap).find(k => formData.primaryDiagnosis.startsWith(k));
-            return key ? neoplasmsOfOrganMap[key] : [];
-        },
-        required: false,
-        showIf: (formData) => !!formData.primaryDiagnosis
-    },
-    {
-        id: 'neoplasmsOfRegion',
-        label: 'Neoplasms of Region',
-        type: 'select',
-        options: (formData) => {
-            if (!formData.neoplasmsOfOrgan) return [];
-            return neoplasmsOfRegionMap[formData.neoplasmsOfOrgan] || [];
-        },
-        required: false,
-        showIf: (formData) => !!formData.neoplasmsOfOrgan
     },
     {
         id: 'hematologicOncology',
