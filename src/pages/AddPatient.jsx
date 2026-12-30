@@ -18,6 +18,29 @@ const STEPS = [
     { id: 6, name: 'Monitoring', section: 'nutritionMonitoring', questions: nutritionMonitoringQuestions }
 ];
 
+const getFirstIncompleteStep = (data = {}) => {
+    const firstIncomplete = STEPS.find(step => step.questions.some(question => {
+        if (!question.required || (question.showIf && !question.showIf(data))) return false;
+
+        const value = data[question.id];
+        if (question.type === 'age') {
+            return !(value && (value.years || value.months));
+        }
+        if (question.type === 'checkbox-group') {
+            return !(Array.isArray(value) && value.length > 0);
+        }
+        if (typeof value === 'string') return value.trim() === '';
+        if (question.type === 'number') return value === undefined || value === null || value === '';
+        if (question.type === 'dynamic-days') {
+            const days = value || [{ energy: '', protein: '' }];
+            return days.some(day => !day.energy || !day.protein);
+        }
+        return !value;
+    }));
+
+    return firstIncomplete?.id || STEPS[STEPS.length - 1].id;
+};
+
 
 
 
@@ -99,7 +122,11 @@ function AddPatient() {
     const { logout } = useAuth();
     const { currentPatientForm, saveFormProgress, addPatient, resetForm } = usePatients();
 
-    const [currentStep, setCurrentStep] = useState(1);
+    const [currentStep, setCurrentStep] = useState(() =>
+        currentPatientForm.status === 'pending'
+            ? getFirstIncompleteStep(currentPatientForm.data)
+            : 1
+    );
     const [formData, setFormData] = useState(normalizeAgeData(currentPatientForm.data || {}));
     const [showReview, setShowReview] = useState(false);
     const [saveMessage, setSaveMessage] = useState('');
@@ -115,6 +142,15 @@ function AddPatient() {
     useEffect(() => {
         setFormData(normalizeAgeData(currentPatientForm.data || {}));
     }, [currentPatientForm.data]);
+
+    // The resume navigation updates context immediately before routing here.
+    // If this page initially mounts with the previous form state, recalculate
+    // the starting step once the selected pending patient has loaded.
+    useEffect(() => {
+        if (currentPatientForm.id && currentPatientForm.status === 'pending') {
+            setCurrentStep(getFirstIncompleteStep(currentPatientForm.data));
+        }
+    }, [currentPatientForm.id, currentPatientForm.status]);
 
     const currentStepData = STEPS.find(s => s.id === currentStep);
 
