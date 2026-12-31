@@ -68,7 +68,7 @@ export const nutritionInterventionQuestions = [
     {
         id: 'enteralNutritionType',
         label: 'Enteral Nutrition',
-        type: 'checkbox-group',
+        type: 'radio-group',
         options: [
             'Nasogastric Tube',
             'Nasoduodenal Tube',
