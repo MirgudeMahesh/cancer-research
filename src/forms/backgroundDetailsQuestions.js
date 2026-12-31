@@ -76,7 +76,7 @@ export const backgroundDetailsQuestions = [
         type: 'number',
         placeholder: 'Enter Carbohydrates',
         unit: 'gms',
-        required: true
+        required: false
     },
     {
         id: 'hospitalizationFats',
